@@ -43,7 +43,7 @@
             this.ReserveCopyButton = new System.Windows.Forms.Button();
             this.RestoreButton = new System.Windows.Forms.Button();
             this.AddButton = new System.Windows.Forms.Button();
-            this.requestsContextMenu = new System.Windows.Forms.ContextMenuStrip(this.components);
+            this.requestsContextMenu = new System.Windows.Forms.ContextMenuStrip();
             this.DeleteMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.HeaderPanel.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.RequestsGrid)).BeginInit();
