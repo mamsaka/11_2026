@@ -98,14 +98,39 @@ namespace RepairRequestor
 
         private void SaveButton_Click(object sender, EventArgs e)
         {
-            string typeClause;
-            if (request == null)
+            RequestTypeItem selectedType = EquipmentComboBox.SelectedItem as RequestTypeItem;
+
+            try
             {
-                typeClause = "INSERT INTO Requests (";
+                if (request == null)
+                {
+                    DatabaseHandler.CreateRequest(currentUser.Id, selectedType.Id, ProblemTextBox.Text);
+                }
+                else
+                {
+                    DatabaseHandler.UpdateRequest(request.Id, selectedType.Id, ProblemTextBox.Text);
+                }
+
+                DialogResult = DialogResult.OK;
+                Close();
             }
-            else
+            catch (DatabaseUnavailableException exception)
             {
-                
+                MessageBox.Show(
+                    this,
+                    exception.Message,
+                    "Ошибка базы данных",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+            catch (Exception exception)
+            {
+                MessageBox.Show(
+                    this,
+                    "Не удалось сохранить заявку." + Environment.NewLine + exception.Message,
+                    "Ошибка",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
             }
         }
     }

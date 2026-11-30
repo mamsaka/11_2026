@@ -242,6 +242,59 @@ namespace RepairRequestor.services
             return items;
         }
 
+        /// <summary>
+        /// Создаёт новую заявку. Статус новой заявки — «Новая».
+        /// </summary>
+        public static void CreateRequest(int employeeId, int equipmentTypeId, string problemDescription)
+        {
+            using (SqliteConnection connection = OpenConnection())
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.CommandText =
+                    "INSERT INTO REQUEST (employee_id, equipment_type_id, status_id, problem_description) " +
+                    "VALUES ($employeeId, $equipmentTypeId, " +
+                    "(SELECT id FROM STATUS WHERE name = 'Новая'), $problem);";
+                command.Parameters.AddWithValue("$employeeId", employeeId);
+                command.Parameters.AddWithValue("$equipmentTypeId", equipmentTypeId);
+                command.Parameters.AddWithValue("$problem", problemDescription ?? string.Empty);
+                command.ExecuteNonQuery();
+            }
+        }
+
+        /// <summary>
+        /// Обновляет тип оборудования и описание проблемы у существующей заявки.
+        /// Статус и исполнитель остаются без изменений.
+        /// </summary>
+        public static void UpdateRequest(int requestId, int equipmentTypeId, string problemDescription)
+        {
+            using (SqliteConnection connection = OpenConnection())
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.CommandText =
+                    "UPDATE REQUEST SET equipment_type_id = $equipmentTypeId, " +
+                    "problem_description = $problem, updated_at = CURRENT_TIMESTAMP " +
+                    "WHERE id = $requestId;";
+                command.Parameters.AddWithValue("$requestId", requestId);
+                command.Parameters.AddWithValue("$equipmentTypeId", equipmentTypeId);
+                command.Parameters.AddWithValue("$problem", problemDescription ?? string.Empty);
+                command.ExecuteNonQuery();
+            }
+        }
+
+        /// <summary>
+        /// Удаляет заявку по её идентификатору.
+        /// </summary>
+        public static void DeleteRequest(int requestId)
+        {
+            using (SqliteConnection connection = OpenConnection())
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.CommandText = "DELETE FROM REQUEST WHERE id = $requestId;";
+                command.Parameters.AddWithValue("$requestId", requestId);
+                command.ExecuteNonQuery();
+            }
+        }
+
         // Имена таблиц передаются только из констант внутри этого класса.
         private static UserRow FindUser(SqliteConnection connection, string tableName, string login, string password)
         {

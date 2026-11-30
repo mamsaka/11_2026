@@ -48,6 +48,9 @@ namespace RepairRequestor
                 RequestsGrid.CellValueChanged += RequestsGrid_CellValueChanged;
             }
 
+            // Сотрудник может создавать новые заявки.
+            AddButton.Visible = currentUser.Role == UserRole.Employee;
+
             UserInfoLabel.Text = currentUser.FullName;
             RoleLabel.Text = "Роль: " + currentUser.RoleDisplayName;
 
@@ -242,6 +245,80 @@ namespace RepairRequestor
         private void RequestsGrid_CellValueChanged(object sender, DataGridViewCellEventArgs e)
         {
             
+        }
+
+        private void AddButton_Click(object sender, EventArgs e)
+        {
+            using (RequestAddOrEditForm form = new RequestAddOrEditForm(null, currentUser))
+            {
+                if (form.ShowDialog(this) == DialogResult.OK)
+                {
+                    LoadRequests();
+                }
+            }
+        }
+
+        /// <summary>
+        /// По правому клику выделяет строку под курсором, чтобы меню «Удалить»
+        /// относилось к нужной заявке.
+        /// </summary>
+        private void RequestsGrid_CellMouseDown(object sender, DataGridViewCellMouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Right && e.RowIndex >= 0)
+            {
+                RequestsGrid.ClearSelection();
+                RequestsGrid.Rows[e.RowIndex].Selected = true;
+                RequestsGrid.CurrentCell = RequestsGrid.Rows[e.RowIndex].Cells[e.ColumnIndex];
+            }
+        }
+
+        private void DeleteMenuItem_Click(object sender, EventArgs e)
+        {
+            RequestListItem request = GetSelectedRequest();
+            if (request == null)
+            {
+                return;
+            }
+
+            DialogResult confirm = MessageBox.Show(
+                this,
+                "Удалить заявку №" + request.Id + "?",
+                "Удаление заявки",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2);
+
+            if (confirm != DialogResult.Yes)
+            {
+                return;
+            }
+
+            try
+            {
+                DatabaseHandler.DeleteRequest(request.Id);
+                LoadRequests();
+            }
+            catch (DatabaseUnavailableException exception)
+            {
+                MessageBox.Show(this, exception.Message, "Ошибка базы данных",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (Exception exception)
+            {
+                System.Diagnostics.Debug.WriteLine(exception);
+                MessageBox.Show(this, "Не удалось удалить заявку.", "Ошибка",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private RequestListItem GetSelectedRequest()
+        {
+            if (RequestsGrid.CurrentRow == null)
+            {
+                return null;
+            }
+
+            return RequestsGrid.CurrentRow.DataBoundItem as RequestListItem;
         }
     }
 }
