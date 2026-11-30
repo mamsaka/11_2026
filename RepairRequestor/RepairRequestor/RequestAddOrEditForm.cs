@@ -25,20 +25,13 @@ namespace RepairRequestor
             this.request = request;
             this.currentUser = currentUser;
 
-            FillCurrentUser();
             FillRequest();
-        }
-
-        private void FillCurrentUser()
-        {
-            if (currentUser == null)
-            {
-                return;
-            }
         }
 
         private void FillRequest()
         {
+            LoadEquipmentTypes();
+
             if (request == null)
             {
                 Text = "Новая заявка";
@@ -56,31 +49,64 @@ namespace RepairRequestor
             Text = "Заявка №" + request.Id;
 
             EmployeeTextBox.Text = request.EmployeeName;
-            EquipmentTextBox.Text = request.EquipmentTypeName;
+            SelectEquipmentType(request.EquipmentTypeName);
             StatusTextBox.Text = request.StatusName;
             SpecialistTextBox.Text = request.SpecialistName;
             CreatedAtTextBox.Text = request.CreatedAt;
             ProblemTextBox.Text = request.ProblemDescription;
         }
 
+        /// <summary>
+        /// Заполняет выпадающий список названиями типов оборудования из таблицы EQUIPMENT_TYPE.
+        /// </summary>
+        private void LoadEquipmentTypes()
+        {
+            try
+            {
+                EquipmentComboBox.DataSource = DatabaseHandler.GetEquipmentTypes();
+            }
+            catch (DatabaseUnavailableException exception)
+            {
+                MessageBox.Show(
+                    this,
+                    exception.Message,
+                    "Ошибка базы данных",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+        }
+
+        /// <summary>
+        /// Выбирает в списке тип оборудования по его названию (режим редактирования).
+        /// </summary>
+        private void SelectEquipmentType(string typeName)
+        {
+            if (string.IsNullOrEmpty(typeName))
+            {
+                return;
+            }
+
+            foreach (RequestTypeItem item in EquipmentComboBox.Items)
+            {
+                if (string.Equals(item.Name, typeName, StringComparison.Ordinal))
+                {
+                    EquipmentComboBox.SelectedItem = item;
+                    return;
+                }
+            }
+        }
+
         private void SaveButton_Click(object sender, EventArgs e)
         {
+            string typeClause;
             if (request == null)
             {
-                RequestAdd();
+                typeClause = "INSERT INTO Requests (";
             }
             else
             {
-                RequestEdit();
+                
             }
-        }
-
-        private void RequestAdd()
-        {
-        }
-
-        private void RequestEdit()
-        {
         }
     }
 }

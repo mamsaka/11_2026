@@ -96,6 +96,7 @@
     </Compile>
     <Compile Include="services\AuthService.cs" />
     <Compile Include="services\DatabaseHandler.cs" />
+    <Compile Include="services\EquimentType.cs" />
     <Compile Include="services\RequestListItem.cs" />
     <Compile Include="services\UserSession.cs" />
     <EmbeddedResource Include="Form1.resx">

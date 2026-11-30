@@ -213,6 +213,35 @@ namespace RepairRequestor.services
             return requests;
         }
 
+        /// <summary>
+        /// Возвращает справочник типов оборудования (таблица EQUIPMENT_TYPE)
+        /// для заполнения выпадающего списка в форме заявки.
+        /// </summary>
+        public static List<RequestTypeItem> GetEquipmentTypes()
+        {
+            List<RequestTypeItem> items = new List<RequestTypeItem>();
+
+            using (SqliteConnection connection = OpenConnection())
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT id, name FROM EQUIPMENT_TYPE ORDER BY name;";
+
+                using (SqliteDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        items.Add(new RequestTypeItem
+                        {
+                            Id = reader.GetInt32(0),
+                            Name = reader.GetString(1)
+                        });
+                    }
+                }
+            }
+
+            return items;
+        }
+
         // Имена таблиц передаются только из констант внутри этого класса.
         private static UserRow FindUser(SqliteConnection connection, string tableName, string login, string password)
         {

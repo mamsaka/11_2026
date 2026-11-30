@@ -31,7 +31,7 @@
             this.EmployeeLabel = new System.Windows.Forms.Label();
             this.EmployeeTextBox = new System.Windows.Forms.TextBox();
             this.EquipmentLabel = new System.Windows.Forms.Label();
-            this.EquipmentTextBox = new System.Windows.Forms.TextBox();
+            this.EquipmentComboBox = new System.Windows.Forms.ComboBox();
             this.StatusLabel = new System.Windows.Forms.Label();
             this.StatusTextBox = new System.Windows.Forms.TextBox();
             this.SpecialistLabel = new System.Windows.Forms.Label();
@@ -71,12 +71,14 @@
             this.EquipmentLabel.TabIndex = 4;
             this.EquipmentLabel.Text = "Тип оборудования";
             // 
-            // EquipmentTextBox
+            // EquipmentComboBox
             // 
-            this.EquipmentTextBox.Location = new System.Drawing.Point(160, 54);
-            this.EquipmentTextBox.Name = "EquipmentTextBox";
-            this.EquipmentTextBox.Size = new System.Drawing.Size(460, 22);
-            this.EquipmentTextBox.TabIndex = 5;
+            this.EquipmentComboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.EquipmentComboBox.FormattingEnabled = true;
+            this.EquipmentComboBox.Location = new System.Drawing.Point(160, 54);
+            this.EquipmentComboBox.Name = "EquipmentComboBox";
+            this.EquipmentComboBox.Size = new System.Drawing.Size(460, 22);
+            this.EquipmentComboBox.TabIndex = 5;
             // 
             // StatusLabel
             // 
@@ -183,7 +185,7 @@
             this.Controls.Add(this.SpecialistLabel);
             this.Controls.Add(this.StatusTextBox);
             this.Controls.Add(this.StatusLabel);
-            this.Controls.Add(this.EquipmentTextBox);
+            this.Controls.Add(this.EquipmentComboBox);
             this.Controls.Add(this.EquipmentLabel);
             this.Controls.Add(this.EmployeeTextBox);
             this.Controls.Add(this.EmployeeLabel);
@@ -202,7 +204,7 @@
         private System.Windows.Forms.Label EmployeeLabel;
         private System.Windows.Forms.TextBox EmployeeTextBox;
         private System.Windows.Forms.Label EquipmentLabel;
-        private System.Windows.Forms.TextBox EquipmentTextBox;
+        private System.Windows.Forms.ComboBox EquipmentComboBox;
         private System.Windows.Forms.Label StatusLabel;
         private System.Windows.Forms.TextBox StatusTextBox;
         private System.Windows.Forms.Label SpecialistLabel;
