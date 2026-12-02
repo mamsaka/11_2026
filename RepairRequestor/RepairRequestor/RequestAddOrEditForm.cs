@@ -96,41 +96,80 @@ namespace RepairRequestor
             }
         }
 
+        /// <summary>
+        /// Проверяет корректность введённых данных перед сохранением заявки.
+        /// </summary>
+        private bool ValidateInput()
+        {
+            bool _valid = true;
+
+            if (!(EquipmentComboBox.SelectedItem is RequestTypeItem))
+            {
+                MessageBox.Show(
+                    this,
+                    "Выберите тип оборудования.",
+                    "Проверка данных",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+
+                EquipmentComboBox.Focus();
+                _valid = false;
+            }
+
+            if (string.IsNullOrWhiteSpace(ProblemTextBox.Text))
+            {
+                MessageBox.Show(
+                    this,
+                    "Опишите проблему.",
+                    "Проверка данных",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+
+                ProblemTextBox.Focus();
+                _valid = false;
+            }
+
+            return _valid;
+        }
+
         private void SaveButton_Click(object sender, EventArgs e)
         {
             RequestTypeItem selectedType = EquipmentComboBox.SelectedItem as RequestTypeItem;
 
-            try
+            if (ValidateInput())
             {
-                if (request == null)
+                try
                 {
-                    DatabaseHandler.CreateRequest(currentUser.Id, selectedType.Id, ProblemTextBox.Text);
-                }
-                else
-                {
-                    DatabaseHandler.UpdateRequest(request.Id, selectedType.Id, ProblemTextBox.Text);
-                }
+                    if (request == null)
+                    {
+                        DatabaseHandler.CreateRequest(currentUser.Id, selectedType.Id, ProblemTextBox.Text);
+                    }
+                    else
+                    {
+                        DatabaseHandler.UpdateRequest(request.Id, selectedType.Id, ProblemTextBox.Text);
+                    }
 
-                DialogResult = DialogResult.OK;
-                Close();
-            }
-            catch (DatabaseUnavailableException exception)
-            {
-                MessageBox.Show(
-                    this,
-                    exception.Message,
-                    "Ошибка базы данных",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-            }
-            catch (Exception exception)
-            {
-                MessageBox.Show(
-                    this,
-                    "Не удалось сохранить заявку." + Environment.NewLine + exception.Message,
-                    "Ошибка",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                    DialogResult = DialogResult.OK;
+                    Close();
+                }
+                catch (DatabaseUnavailableException exception)
+                {
+                    MessageBox.Show(
+                        this,
+                        exception.Message,
+                        "Ошибка базы данных",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                }
+                catch (Exception exception)
+                {
+                    MessageBox.Show(
+                        this,
+                        "Не удалось сохранить заявку." + Environment.NewLine + exception.Message,
+                        "Ошибка",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                }
             }
         }
     }
