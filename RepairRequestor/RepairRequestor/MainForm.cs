@@ -55,6 +55,7 @@ namespace RepairRequestor
             RoleLabel.Text = "Роль: " + currentUser.RoleDisplayName;
 
             LoadRequests();
+            InitializeSearchAndFilter();
         }
 
         private void LoadRequests()
@@ -63,6 +64,7 @@ namespace RepairRequestor
             {
                 int userId = currentUser.Role == UserRole.Employee ? currentUser.Id : -1;
                 List<RequestListItem> requests = DatabaseHandler.GetRequests(userId);
+                allRequests = requests;
                 RequestsGrid.DataSource = requests;
             }
             catch (DatabaseUnavailableException exception)
