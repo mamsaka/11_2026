@@ -28,11 +28,14 @@
         /// </summary>
         private void InitializeComponent()
         {
+            this.components = new System.ComponentModel.Container();
             this.HeaderPanel = new System.Windows.Forms.Panel();
             this.LogoutButton = new System.Windows.Forms.Button();
             this.RoleLabel = new System.Windows.Forms.Label();
             this.UserInfoLabel = new System.Windows.Forms.Label();
             this.RequestsGrid = new System.Windows.Forms.DataGridView();
+            this.requestsContextMenu = new System.Windows.Forms.ContextMenuStrip(this.components);
+            this.DeleteMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.colId = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.colEmployee = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.colEquipment = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -43,10 +46,10 @@
             this.ReserveCopyButton = new System.Windows.Forms.Button();
             this.RestoreButton = new System.Windows.Forms.Button();
             this.AddButton = new System.Windows.Forms.Button();
-            this.requestsContextMenu = new System.Windows.Forms.ContextMenuStrip();
-            this.DeleteMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.ReportButton = new System.Windows.Forms.Button();
             this.HeaderPanel.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.RequestsGrid)).BeginInit();
+            this.requestsContextMenu.SuspendLayout();
             this.SuspendLayout();
             // 
             // HeaderPanel
@@ -101,7 +104,6 @@
             this.RequestsGrid.BackgroundColor = System.Drawing.SystemColors.Window;
             this.RequestsGrid.BorderStyle = System.Windows.Forms.BorderStyle.None;
             this.RequestsGrid.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            this.RequestsGrid.ContextMenuStrip = this.requestsContextMenu;
             this.RequestsGrid.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
             this.colId,
             this.colEmployee,
@@ -110,6 +112,7 @@
             this.colCreated,
             this.colSpecialist,
             this.colStatus});
+            this.RequestsGrid.ContextMenuStrip = this.requestsContextMenu;
             this.RequestsGrid.Dock = System.Windows.Forms.DockStyle.Fill;
             this.RequestsGrid.Location = new System.Drawing.Point(0, 68);
             this.RequestsGrid.MultiSelect = false;
@@ -121,6 +124,21 @@
             this.RequestsGrid.TabIndex = 1;
             this.RequestsGrid.CellDoubleClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.RequestsGrid_CellDoubleClick);
             this.RequestsGrid.CellMouseDown += new System.Windows.Forms.DataGridViewCellMouseEventHandler(this.RequestsGrid_CellMouseDown);
+            // 
+            // requestsContextMenu
+            // 
+            this.requestsContextMenu.ImageScalingSize = new System.Drawing.Size(20, 20);
+            this.requestsContextMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.DeleteMenuItem});
+            this.requestsContextMenu.Name = "requestsContextMenu";
+            this.requestsContextMenu.Size = new System.Drawing.Size(135, 28);
+            // 
+            // DeleteMenuItem
+            // 
+            this.DeleteMenuItem.Name = "DeleteMenuItem";
+            this.DeleteMenuItem.Size = new System.Drawing.Size(134, 24);
+            this.DeleteMenuItem.Text = "Удалить";
+            this.DeleteMenuItem.Click += new System.EventHandler(this.DeleteMenuItem_Click);
             // 
             // colId
             // 
@@ -219,19 +237,17 @@
             this.AddButton.UseVisualStyleBackColor = true;
             this.AddButton.Click += new System.EventHandler(this.AddButton_Click);
             // 
-            // requestsContextMenu
+            // ReportButton
             // 
-            this.requestsContextMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.DeleteMenuItem});
-            this.requestsContextMenu.Name = "requestsContextMenu";
-            this.requestsContextMenu.Size = new System.Drawing.Size(161, 26);
-            // 
-            // DeleteMenuItem
-            // 
-            this.DeleteMenuItem.Name = "DeleteMenuItem";
-            this.DeleteMenuItem.Size = new System.Drawing.Size(160, 22);
-            this.DeleteMenuItem.Text = "Удалить";
-            this.DeleteMenuItem.Click += new System.EventHandler(this.DeleteMenuItem_Click);
+            this.ReportButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.ReportButton.Location = new System.Drawing.Point(12, 406);
+            this.ReportButton.Name = "ReportButton";
+            this.ReportButton.Size = new System.Drawing.Size(200, 32);
+            this.ReportButton.TabIndex = 6;
+            this.ReportButton.Text = "Отчёт по заявкам";
+            this.ReportButton.UseVisualStyleBackColor = true;
+            this.ReportButton.Visible = false;
+            this.ReportButton.Click += new System.EventHandler(this.ReportButton_Click);
             // 
             // MainForm
             // 
@@ -240,6 +256,7 @@
             this.ClientSize = new System.Drawing.Size(800, 450);
             this.Controls.Add(this.RestoreButton);
             this.Controls.Add(this.ReserveCopyButton);
+            this.Controls.Add(this.ReportButton);
             this.Controls.Add(this.AddButton);
             this.Controls.Add(this.RequestsGrid);
             this.Controls.Add(this.HeaderPanel);
@@ -250,6 +267,7 @@
             this.HeaderPanel.ResumeLayout(false);
             this.HeaderPanel.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.RequestsGrid)).EndInit();
+            this.requestsContextMenu.ResumeLayout(false);
             this.ResumeLayout(false);
 
         }
@@ -271,6 +289,7 @@
         private System.Windows.Forms.Button ReserveCopyButton;
         private System.Windows.Forms.Button RestoreButton;
         private System.Windows.Forms.Button AddButton;
+        private System.Windows.Forms.Button ReportButton;
         private System.Windows.Forms.ContextMenuStrip requestsContextMenu;
         private System.Windows.Forms.ToolStripMenuItem DeleteMenuItem;
     }

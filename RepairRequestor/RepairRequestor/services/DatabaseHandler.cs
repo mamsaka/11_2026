@@ -243,6 +243,31 @@ namespace RepairRequestor.services
         }
 
         /// <summary>
+        /// Возвращает список названий статусов из справочника STATUS
+        /// для выпадающего списка в таблице заявок.
+        /// </summary>
+        public static List<string> GetStatuses()
+        {
+            List<string> items = new List<string>();
+
+            using (SqliteConnection connection = OpenConnection())
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT name FROM STATUS ORDER BY id;";
+
+                using (SqliteDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        items.Add(reader.GetString(0));
+                    }
+                }
+            }
+
+            return items;
+        }
+
+        /// <summary>
         /// Создаёт новую заявку. Статус новой заявки — «Новая».
         /// </summary>
         public static void CreateRequest(int employeeId, int equipmentTypeId, string problemDescription)
@@ -279,6 +304,68 @@ namespace RepairRequestor.services
                 command.Parameters.AddWithValue("$problem", problemDescription ?? string.Empty);
                 command.ExecuteNonQuery();
             }
+        }
+
+        /// <summary>
+        /// Меняет статус заявки (по названию из справочника STATUS).
+        /// При взятии в работу заявке назначается специалист, если он ещё не назначен.
+        /// При завершении заполняется дата выполнения.
+        /// </summary>
+        public static void UpdateRequestStatus(int requestId, int specialistId, string statusName)
+        {
+            using (SqliteConnection connection = OpenConnection())
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.CommandText =
+                    "UPDATE REQUEST SET " +
+                    "status_id = (SELECT id FROM STATUS WHERE name = $status), " +
+                    "specialist_id = COALESCE(specialist_id, $specialistId), " +
+                    "updated_at = CURRENT_TIMESTAMP, " +
+                    "completed_at = CASE WHEN $status = 'Выполнена' THEN CURRENT_TIMESTAMP ELSE completed_at END " +
+                    "WHERE id = $requestId;";
+                command.Parameters.AddWithValue("$requestId", requestId);
+                command.Parameters.AddWithValue("$specialistId", specialistId);
+                command.Parameters.AddWithValue("$status", statusName ?? string.Empty);
+
+                if (command.ExecuteNonQuery() == 0)
+                {
+                    throw new InvalidOperationException("Заявка не найдена.");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Считает количество заявок по каждому статусу из справочника STATUS.
+        /// Статусы без заявок возвращаются с нулём.
+        /// </summary>
+        public static List<StatusReportItem> GetStatusReport()
+        {
+            List<StatusReportItem> items = new List<StatusReportItem>();
+
+            using (SqliteConnection connection = OpenConnection())
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.CommandText =
+                    "SELECT st.name, COUNT(r.id) " +
+                    "FROM STATUS st " +
+                    "LEFT JOIN REQUEST r ON r.status_id = st.id " +
+                    "GROUP BY st.id, st.name, st.sort_order " +
+                    "ORDER BY st.sort_order, st.id;";
+
+                using (SqliteDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        items.Add(new StatusReportItem
+                        {
+                            StatusName = reader.GetString(0),
+                            Count = reader.GetInt32(1)
+                        });
+                    }
+                }
+            }
+
+            return items;
         }
 
         /// <summary>
