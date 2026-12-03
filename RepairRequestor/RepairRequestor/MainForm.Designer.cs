@@ -47,6 +47,8 @@
             this.RestoreButton = new System.Windows.Forms.Button();
             this.AddButton = new System.Windows.Forms.Button();
             this.ReportButton = new System.Windows.Forms.Button();
+            this.TakeInWorkButton = new System.Windows.Forms.Button();
+            this.CompleteButton = new System.Windows.Forms.Button();
             this.HeaderPanel.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.RequestsGrid)).BeginInit();
             this.requestsContextMenu.SuspendLayout();
@@ -249,6 +251,32 @@
             this.ReportButton.Visible = false;
             this.ReportButton.Click += new System.EventHandler(this.ReportButton_Click);
             // 
+            // TakeInWorkButton
+            // 
+            this.TakeInWorkButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.TakeInWorkButton.Enabled = false;
+            this.TakeInWorkButton.Location = new System.Drawing.Point(12, 406);
+            this.TakeInWorkButton.Name = "TakeInWorkButton";
+            this.TakeInWorkButton.Size = new System.Drawing.Size(170, 32);
+            this.TakeInWorkButton.TabIndex = 7;
+            this.TakeInWorkButton.Text = "Взять в работу";
+            this.TakeInWorkButton.UseVisualStyleBackColor = true;
+            this.TakeInWorkButton.Visible = false;
+            this.TakeInWorkButton.Click += new System.EventHandler(this.TakeInWorkButton_Click);
+            // 
+            // CompleteButton
+            // 
+            this.CompleteButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.CompleteButton.Enabled = false;
+            this.CompleteButton.Location = new System.Drawing.Point(188, 406);
+            this.CompleteButton.Name = "CompleteButton";
+            this.CompleteButton.Size = new System.Drawing.Size(150, 32);
+            this.CompleteButton.TabIndex = 8;
+            this.CompleteButton.Text = "Завершить";
+            this.CompleteButton.UseVisualStyleBackColor = true;
+            this.CompleteButton.Visible = false;
+            this.CompleteButton.Click += new System.EventHandler(this.CompleteButton_Click);
+            // 
             // MainForm
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
@@ -257,6 +285,8 @@
             this.Controls.Add(this.RestoreButton);
             this.Controls.Add(this.ReserveCopyButton);
             this.Controls.Add(this.ReportButton);
+            this.Controls.Add(this.TakeInWorkButton);
+            this.Controls.Add(this.CompleteButton);
             this.Controls.Add(this.AddButton);
             this.Controls.Add(this.RequestsGrid);
             this.Controls.Add(this.HeaderPanel);
@@ -290,6 +320,8 @@
         private System.Windows.Forms.Button RestoreButton;
         private System.Windows.Forms.Button AddButton;
         private System.Windows.Forms.Button ReportButton;
+        private System.Windows.Forms.Button TakeInWorkButton;
+        private System.Windows.Forms.Button CompleteButton;
         private System.Windows.Forms.ContextMenuStrip requestsContextMenu;
         private System.Windows.Forms.ToolStripMenuItem DeleteMenuItem;
     }

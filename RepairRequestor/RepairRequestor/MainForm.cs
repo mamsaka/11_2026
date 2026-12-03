@@ -11,12 +11,6 @@ namespace RepairRequestor
     {
         private readonly UserSession currentUser;
 
-        /// <summary>
-        /// Статус ячейки до начала редактирования — нужен, чтобы вернуть
-        /// прежнее значение, если специалист выбрал недопустимый статус.
-        /// </summary>
-        private string statusBeforeEdit;
-
         public MainForm(UserSession user)
         {
             currentUser = user ?? throw new ArgumentNullException(nameof(user));
@@ -25,8 +19,9 @@ namespace RepairRequestor
 
             bool isAdministrator = currentUser.Role == UserRole.Administrator;
             bool isSpecialist = currentUser.Role == UserRole.Specialist;
+            bool isEmployee = currentUser.Role == UserRole.Employee;
 
-            // Специальные настройки для администратора
+            // Администратор только просматривает заявки и работает с отчётами и копиями БД.
             if (isAdministrator)
             {
                 ReserveCopyButton.Visible = true;
@@ -34,63 +29,38 @@ namespace RepairRequestor
                 ReportButton.Visible = true;
             }
 
-            // Специальные настройки для специалиста
+            // Специалист меняет статус только кнопками действий.
             if (isSpecialist)
             {
-                RequestsGrid.CellDoubleClick -= RequestsGrid_CellDoubleClick;
-
-                var colStatus = new DataGridViewComboBoxColumn
-                {
-                    Name = "colStatus",
-                    HeaderText = "Статус",
-                    DataPropertyName = nameof(RequestListItem.StatusName),
-                    // Список статусов берём из справочника STATUS, чтобы в нём
-                    // были все значения, которые встречаются в базе. Иначе
-                    // DataGridViewComboBoxCell падает с ArgumentException.
-                    DataSource = LoadStatusNames(),
-                    DisplayStyle = DataGridViewComboBoxDisplayStyle.DropDownButton,
-                    ReadOnly = false
-                };
-
-                int index = RequestsGrid.Columns["colStatus"].Index;
-                RequestsGrid.Columns.RemoveAt(index);
-                RequestsGrid.Columns.Insert(index, colStatus);
-                RequestsGrid.CellBeginEdit += RequestsGrid_CellBeginEdit;
-                RequestsGrid.CellEndEdit += RequestsGrid_CellEndEdit;
-                RequestsGrid.CellValueChanged += RequestsGrid_CellValueChanged;
-                RequestsGrid.DataError += RequestsGrid_DataError;
+                TakeInWorkButton.Visible = true;
+                CompleteButton.Visible = true;
+                RequestsGrid.SelectionChanged += RequestsGrid_SelectionChanged;
             }
 
-            // Сотрудник может создавать новые заявки.
-            AddButton.Visible = currentUser.Role == UserRole.Employee;
+            // Создавать и удалять заявки может только сотрудник (свои заявки).
+            AddButton.Visible = isEmployee;
+            DeleteMenuItem.Visible = isEmployee;
+            if (!isEmployee)
+            {
+                RequestsGrid.ContextMenuStrip = null;
+            }
+
+            // Редактирование по двойному клику — только сотрудник.
+            if (!isEmployee)
+            {
+                RequestsGrid.CellDoubleClick -= RequestsGrid_CellDoubleClick;
+            }
 
             UserInfoLabel.Text = currentUser.FullName;
             RoleLabel.Text = "Роль: " + currentUser.RoleDisplayName;
 
             LoadRequests();
             InitializeSearchAndFilter();
-        }
-
-        /// <summary>
-        /// Загружает названия статусов из БД. Если база недоступна, возвращает
-        /// стандартный набор, чтобы колонка статусов оставалась работоспособной.
-        /// </summary>
-        private static List<string> LoadStatusNames()
-        {
-            try
-            {
-                return DatabaseHandler.GetStatuses();
-            }
-            catch (DatabaseUnavailableException)
-            {
-                return new List<string> { "Новая", "В работе", "Выполнена" };
-            }
+            UpdateSpecialistButtons();
         }
 
         private void LoadRequests()
         {
-            statusBeforeEdit = null;
-
             try
             {
                 int userId = currentUser.Role == UserRole.Employee ? currentUser.Id : -1;
@@ -116,6 +86,8 @@ namespace RepairRequestor
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
             }
+
+            UpdateSpecialistButtons();
         }
 
         private void LogoutButton_Click(object sender, EventArgs e)
@@ -255,7 +227,7 @@ namespace RepairRequestor
 
         private void RequestsGrid_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0)
+            if (e.RowIndex < 0 || currentUser.Role != UserRole.Employee)
             {
                 return;
             }
@@ -263,6 +235,17 @@ namespace RepairRequestor
             RequestListItem request = RequestsGrid.Rows[e.RowIndex].DataBoundItem as RequestListItem;
             if (request == null)
             {
+                return;
+            }
+
+            if (request.StatusName == RequestStatus.Completed)
+            {
+                MessageBox.Show(
+                    this,
+                    "Выполненную заявку редактировать нельзя.",
+                    "Редактирование заявки",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
                 return;
             }
 
@@ -274,130 +257,110 @@ namespace RepairRequestor
                 }
             }
         }
-        
-        private void RequestsGrid_CellBeginEdit(object sender, DataGridViewCellCancelEventArgs e)
+
+        /// <summary>
+        /// Обновляет доступность кнопок специалиста по выбранной заявке.
+        /// </summary>
+        private void UpdateSpecialistButtons()
         {
-            if (e.RowIndex < 0 || RequestsGrid.Columns[e.ColumnIndex].Name != "colStatus")
+            if (currentUser.Role != UserRole.Specialist)
             {
                 return;
             }
 
-            statusBeforeEdit = Convert.ToString(RequestsGrid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value);
+            RequestListItem request = GetSelectedRequest();
+
+            bool canTake = request != null
+                && request.StatusName != RequestStatus.Completed
+                && !(request.StatusName == RequestStatus.InProgress
+                     && request.SpecialistId == currentUser.Id);
+
+            bool canComplete = request != null
+                && request.StatusName == RequestStatus.InProgress
+                && request.SpecialistId == currentUser.Id;
+
+            TakeInWorkButton.Enabled = canTake;
+            CompleteButton.Enabled = canComplete;
         }
 
-        private void RequestsGrid_CellEndEdit(object sender, DataGridViewCellEventArgs e)
+        private void RequestsGrid_SelectionChanged(object sender, EventArgs e)
         {
-            if (e.RowIndex < 0 || RequestsGrid.Columns[e.ColumnIndex].Name != "colStatus")
-            {
-                return;
-            }
-
-            statusBeforeEdit = null;
+            UpdateSpecialistButtons();
         }
 
-        private void RequestsGrid_CellValueChanged(object sender, DataGridViewCellEventArgs e)
+        private void TakeInWorkButton_Click(object sender, EventArgs e)
         {
-            if (e.RowIndex < 0 || RequestsGrid.Columns[e.ColumnIndex].Name != "colStatus")
-            {
-                return;
-            }
-
-            // При первичной привязке данных редактирования не было.
-            if (statusBeforeEdit == null)
-            {
-                return;
-            }
-
-            DataGridViewCell cell = RequestsGrid.Rows[e.RowIndex].Cells[e.ColumnIndex];
-            string oldStatus = statusBeforeEdit;
-            string newStatus = Convert.ToString(cell.Value);
-
-            if (string.Equals(newStatus, oldStatus, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            if (!IsStatusTransitionAllowed(oldStatus, newStatus))
-            {
-                cell.Value = oldStatus;
-                MessageBox.Show(
-                    this,
-                    GetStatusTransitionError(oldStatus, newStatus),
-                    "Недопустимый статус",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-                return;
-            }
-
-            RequestListItem request = RequestsGrid.Rows[e.RowIndex].DataBoundItem as RequestListItem;
+            RequestListItem request = GetSelectedRequest();
             if (request == null)
             {
-                cell.Value = oldStatus;
                 return;
             }
 
             try
             {
-                DatabaseHandler.UpdateRequestStatus(request.Id, currentUser.Id, newStatus);
-
-                // Перезагружаем список после завершения текущего события,
-                // чтобы обновить колонку исполнителя и не ломать редактирование ячейки.
-                statusBeforeEdit = null;
-                BeginInvoke(new Action(LoadRequests));
+                DatabaseHandler.TakeRequestInWork(request.Id, currentUser.Id);
+                LoadRequests();
+            }
+            catch (BusinessRuleException exception)
+            {
+                MessageBox.Show(this, exception.Message, "Действие недоступно",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (DatabaseUnavailableException exception)
             {
-                cell.Value = oldStatus;
                 MessageBox.Show(this, exception.Message, "Ошибка базы данных",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (Exception exception)
             {
-                cell.Value = oldStatus;
                 System.Diagnostics.Debug.WriteLine(exception);
-                MessageBox.Show(this, "Не удалось изменить статус заявки.", "Ошибка",
+                MessageBox.Show(this, "Не удалось взять заявку в работу.", "Ошибка",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
-        /// <summary>
-        /// Разрешена только последовательная смена статусов:
-        /// «Новая» → «В работе» → «Выполнена».
-        /// </summary>
-        private static bool IsStatusTransitionAllowed(string oldStatus, string newStatus)
+        private void CompleteButton_Click(object sender, EventArgs e)
         {
-            return (oldStatus == "Новая" && newStatus == "В работе")
-                || (oldStatus == "В работе" && newStatus == "Выполнена");
-        }
-
-        private static string GetStatusTransitionError(string oldStatus, string newStatus)
-        {
-            if (newStatus == "Новая")
+            RequestListItem request = GetSelectedRequest();
+            if (request == null)
             {
-                return "Заявку нельзя вернуть в статус «Новая».";
+                return;
             }
 
-            if (oldStatus == "Выполнена")
+            DialogResult confirm = MessageBox.Show(
+                this,
+                "Завершить заявку №" + request.Id + "?",
+                "Завершение заявки",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2);
+
+            if (confirm != DialogResult.Yes)
             {
-                return "Заявка уже выполнена, изменить её статус нельзя.";
+                return;
             }
 
-            if (oldStatus == "Новая" && newStatus == "Выполнена")
+            try
             {
-                return "Сначала возьмите заявку в работу, затем отметьте её выполненной.";
+                DatabaseHandler.CompleteRequest(request.Id, currentUser.Id);
+                LoadRequests();
             }
-
-            return "Недопустимый переход статуса: «" + oldStatus + "» → «" + newStatus + "».";
-        }
-
-        /// <summary>
-        /// Не показывает стандартное окно ошибки DataGridView. Ошибки привязки
-        /// только пишутся в отладочный вывод.
-        /// </summary>
-        private void RequestsGrid_DataError(object sender, DataGridViewDataErrorEventArgs e)
-        {
-            e.ThrowException = false;
-            System.Diagnostics.Debug.WriteLine(e.Exception);
+            catch (BusinessRuleException exception)
+            {
+                MessageBox.Show(this, exception.Message, "Действие недоступно",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (DatabaseUnavailableException exception)
+            {
+                MessageBox.Show(this, exception.Message, "Ошибка базы данных",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (Exception exception)
+            {
+                System.Diagnostics.Debug.WriteLine(exception);
+                MessageBox.Show(this, "Не удалось завершить заявку.", "Ошибка",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private void AddButton_Click(object sender, EventArgs e)
@@ -435,6 +398,11 @@ namespace RepairRequestor
 
         private void DeleteMenuItem_Click(object sender, EventArgs e)
         {
+            if (currentUser.Role != UserRole.Employee)
+            {
+                return;
+            }
+
             RequestListItem request = GetSelectedRequest();
             if (request == null)
             {
@@ -456,8 +424,13 @@ namespace RepairRequestor
 
             try
             {
-                DatabaseHandler.DeleteRequest(request.Id);
+                DatabaseHandler.DeleteRequest(request.Id, currentUser.Id);
                 LoadRequests();
+            }
+            catch (BusinessRuleException exception)
+            {
+                MessageBox.Show(this, exception.Message, "Действие недоступно",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (DatabaseUnavailableException exception)
             {
