@@ -93,8 +93,10 @@
             // 
             this.StatusTextBox.Location = new System.Drawing.Point(160, 88);
             this.StatusTextBox.Name = "StatusTextBox";
+            this.StatusTextBox.ReadOnly = true;
             this.StatusTextBox.Size = new System.Drawing.Size(460, 22);
             this.StatusTextBox.TabIndex = 7;
+            this.StatusTextBox.TabStop = false;
             // 
             // SpecialistLabel
             // 
@@ -109,8 +111,10 @@
             // 
             this.SpecialistTextBox.Location = new System.Drawing.Point(160, 122);
             this.SpecialistTextBox.Name = "SpecialistTextBox";
+            this.SpecialistTextBox.ReadOnly = true;
             this.SpecialistTextBox.Size = new System.Drawing.Size(460, 22);
             this.SpecialistTextBox.TabIndex = 9;
+            this.SpecialistTextBox.TabStop = false;
             // 
             // CreatedAtLabel
             // 
@@ -147,6 +151,7 @@
             this.ProblemTextBox.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
             this.ProblemTextBox.Size = new System.Drawing.Size(460, 150);
             this.ProblemTextBox.TabIndex = 13;
+            this.ProblemTextBox.MaxLength = 2000;
             // 
             // SaveButton
             // 

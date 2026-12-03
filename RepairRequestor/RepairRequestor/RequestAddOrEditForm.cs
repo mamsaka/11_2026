@@ -11,8 +11,12 @@ namespace RepairRequestor
     /// </summary>
     public partial class RequestAddOrEditForm : Form
     {
+        private const int MinProblemLength = 10;
+        private const int MaxProblemLength = 2000;
+
         private readonly RequestListItem request;
         private readonly UserSession currentUser;
+        private bool canEdit;
 
         public RequestAddOrEditForm()
         {
@@ -35,7 +39,8 @@ namespace RepairRequestor
             if (request == null)
             {
                 Text = "Новая заявка";
-                StatusTextBox.Text = "Новая";
+                StatusTextBox.Text = RequestStatus.New;
+                SpecialistTextBox.Text = "Не назначен";
 
                 // Сотрудник оформляет заявку на себя — подставляем его ФИО.
                 if (currentUser != null && currentUser.Role == UserRole.Employee)
@@ -43,6 +48,8 @@ namespace RepairRequestor
                     EmployeeTextBox.Text = currentUser.FullName;
                 }
 
+                canEdit = currentUser != null && currentUser.Role == UserRole.Employee;
+                ApplyPermissions();
                 return;
             }
 
@@ -51,9 +58,28 @@ namespace RepairRequestor
             EmployeeTextBox.Text = request.EmployeeName;
             SelectEquipmentType(request.EquipmentTypeName);
             StatusTextBox.Text = request.StatusName;
-            SpecialistTextBox.Text = request.SpecialistName;
+            SpecialistTextBox.Text = string.IsNullOrEmpty(request.SpecialistName)
+                ? "Не назначен"
+                : request.SpecialistName;
             CreatedAtTextBox.Text = request.CreatedAt;
             ProblemTextBox.Text = request.ProblemDescription;
+
+            // Сотрудник может менять только свою заявку до её выполнения.
+            canEdit = currentUser != null
+                && currentUser.Role == UserRole.Employee
+                && (request.StatusName == RequestStatus.New
+                    || request.StatusName == RequestStatus.InProgress);
+            ApplyPermissions();
+        }
+
+        /// <summary>
+        /// Поля «Статус» и «Исполнитель» заполняются только логикой приложения.
+        /// </summary>
+        private void ApplyPermissions()
+        {
+            EquipmentComboBox.Enabled = canEdit;
+            ProblemTextBox.ReadOnly = !canEdit;
+            SaveButton.Visible = canEdit;
         }
 
         /// <summary>
@@ -101,8 +127,6 @@ namespace RepairRequestor
         /// </summary>
         private bool ValidateInput()
         {
-            bool _valid = true;
-
             if (!(EquipmentComboBox.SelectedItem is RequestTypeItem))
             {
                 MessageBox.Show(
@@ -113,10 +137,12 @@ namespace RepairRequestor
                     MessageBoxIcon.Warning);
 
                 EquipmentComboBox.Focus();
-                _valid = false;
+                return false;
             }
 
-            if (string.IsNullOrWhiteSpace(ProblemTextBox.Text))
+            string problem = ProblemTextBox.Text.Trim();
+
+            if (problem.Length == 0)
             {
                 MessageBox.Show(
                     this,
@@ -126,50 +152,97 @@ namespace RepairRequestor
                     MessageBoxIcon.Warning);
 
                 ProblemTextBox.Focus();
-                _valid = false;
+                return false;
             }
 
-            return _valid;
+            if (problem.Length < MinProblemLength)
+            {
+                MessageBox.Show(
+                    this,
+                    "Описание проблемы должно содержать не менее " +
+                    MinProblemLength + " символов.",
+                    "Проверка данных",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+
+                ProblemTextBox.Focus();
+                return false;
+            }
+
+            if (problem.Length > MaxProblemLength)
+            {
+                MessageBox.Show(
+                    this,
+                    "Описание проблемы не должно превышать " +
+                    MaxProblemLength + " символов.",
+                    "Проверка данных",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+
+                ProblemTextBox.Focus();
+                return false;
+            }
+
+            return true;
         }
 
         private void SaveButton_Click(object sender, EventArgs e)
         {
+            if (!canEdit)
+            {
+                return;
+            }
+
             RequestTypeItem selectedType = EquipmentComboBox.SelectedItem as RequestTypeItem;
 
-            if (ValidateInput())
+            if (!ValidateInput())
             {
-                try
-                {
-                    if (request == null)
-                    {
-                        DatabaseHandler.CreateRequest(currentUser.Id, selectedType.Id, ProblemTextBox.Text);
-                    }
-                    else
-                    {
-                        DatabaseHandler.UpdateRequest(request.Id, selectedType.Id, ProblemTextBox.Text);
-                    }
+                return;
+            }
 
-                    DialogResult = DialogResult.OK;
-                    Close();
-                }
-                catch (DatabaseUnavailableException exception)
+            string problem = ProblemTextBox.Text.Trim();
+
+            try
+            {
+                if (request == null)
                 {
-                    MessageBox.Show(
-                        this,
-                        exception.Message,
-                        "Ошибка базы данных",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
+                    DatabaseHandler.CreateRequest(currentUser.Id, selectedType.Id, problem);
                 }
-                catch (Exception exception)
+                else
                 {
-                    MessageBox.Show(
-                        this,
-                        "Не удалось сохранить заявку." + Environment.NewLine + exception.Message,
-                        "Ошибка",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
+                    DatabaseHandler.UpdateRequest(
+                        request.Id, currentUser.Id, selectedType.Id, problem);
                 }
+
+                DialogResult = DialogResult.OK;
+                Close();
+            }
+            catch (BusinessRuleException exception)
+            {
+                MessageBox.Show(
+                    this,
+                    exception.Message,
+                    "Действие недоступно",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+            catch (DatabaseUnavailableException exception)
+            {
+                MessageBox.Show(
+                    this,
+                    exception.Message,
+                    "Ошибка базы данных",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+            catch (Exception exception)
+            {
+                MessageBox.Show(
+                    this,
+                    "Не удалось сохранить заявку." + Environment.NewLine + exception.Message,
+                    "Ошибка",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
             }
         }
     }
