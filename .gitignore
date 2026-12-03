@@ -28,4 +28,4 @@ log/
 !install_repairrequestor/**
 
 # Но рабочую БД пакета не коммитим — она создаётся при установке
-install_repairrequestor/db/*.db
+install_repairrequestor/db/
