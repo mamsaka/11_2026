@@ -41,6 +41,14 @@ namespace RepairRequestor
             }
         }
 
+        private void RegisterButton_Click(object sender, EventArgs e)
+        {
+            using (RegisterForm form = new RegisterForm())
+            {
+                form.ShowDialog(this);
+            }
+        }
+
         private void OpenMainForm(UserSession user)
         {
             Hide();

@@ -42,6 +42,7 @@ namespace RepairRequestor.services
         private const string DatabaseFileName = "repair.db";
 
         private static string cachedDatabasePath;
+        private static bool schemaChecked;
 
         static DatabaseHandler()
         {
@@ -125,6 +126,12 @@ namespace RepairRequestor.services
                 SqliteConnection connection = new SqliteConnection(ConnectionString);
                 connection.Open();
 
+                if (!schemaChecked)
+                {
+                    EnsureSchema(connection);
+                    schemaChecked = true;
+                }
+
                 using (SqliteCommand command = connection.CreateCommand())
                 {
                     command.CommandText = "PRAGMA foreign_keys = ON;";
@@ -165,13 +172,275 @@ namespace RepairRequestor.services
                     return AuthResult.Ok(new UserSession(specialist.Id, specialist.FullName, UserRole.Specialist));
                 }
 
-                UserRow employee = FindUser(connection, "EMPLOYEE", login, password);
+                UserRow employee = FindUser(connection, "EMPLOYEE", login, password, true);
                 if (employee != null)
                 {
+                    if (!employee.IsActive)
+                    {
+                        return AuthResult.Fail(
+                            "Учётная запись ожидает подтверждения администратора или заблокирована.");
+                    }
+
                     return AuthResult.Ok(new UserSession(employee.Id, employee.FullName, UserRole.Employee));
                 }
 
                 return AuthResult.Fail("Неверный логин или пароль.");
+            }
+        }
+
+        /// <summary>
+        /// Проверяет, есть ли в базе хотя бы одна учётная запись.
+        /// Используется для первичной настройки администратора.
+        /// </summary>
+        public static bool HasAnyUser()
+        {
+            using (SqliteConnection connection = OpenConnection())
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.CommandText =
+                    "SELECT (SELECT COUNT(*) FROM ADMIN) + " +
+                    "(SELECT COUNT(*) FROM EMPLOYEE) + " +
+                    "(SELECT COUNT(*) FROM SPECIALIST);";
+                return Convert.ToInt32(command.ExecuteScalar()) > 0;
+            }
+        }
+
+        public static bool LoginExists(string login)
+        {
+            using (SqliteConnection connection = OpenConnection())
+            {
+                return LoginExists(connection, login);
+            }
+        }
+
+        private static bool LoginExists(SqliteConnection connection, string login)
+        {
+            login = (login ?? string.Empty).Trim();
+            if (login.Length == 0)
+            {
+                return false;
+            }
+
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.CommandText =
+                    "SELECT (SELECT COUNT(*) FROM ADMIN WHERE login = $login) + " +
+                    "(SELECT COUNT(*) FROM EMPLOYEE WHERE login = $login) + " +
+                    "(SELECT COUNT(*) FROM SPECIALIST WHERE login = $login);";
+                command.Parameters.AddWithValue("$login", login);
+                return Convert.ToInt32(command.ExecuteScalar()) > 0;
+            }
+        }
+
+        /// <summary>
+        /// Создаёт первого администратора при пустой базе.
+        /// </summary>
+        public static void CreateAdmin(string fullName, string login, string password)
+        {
+            fullName = (fullName ?? string.Empty).Trim();
+            login = (login ?? string.Empty).Trim();
+
+            using (SqliteConnection connection = OpenConnection())
+            {
+                if (LoginExists(connection, login))
+                {
+                    throw new BusinessRuleException("Логин уже занят. Выберите другой.");
+                }
+
+                using (SqliteCommand command = connection.CreateCommand())
+                {
+                    command.CommandText =
+                        "INSERT INTO ADMIN (full_name, login, password) " +
+                        "VALUES ($fullName, $login, $password);";
+                    command.Parameters.AddWithValue("$fullName", fullName);
+                    command.Parameters.AddWithValue("$login", login);
+                    command.Parameters.AddWithValue("$password", password ?? string.Empty);
+                    command.ExecuteNonQuery();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Регистрирует сотрудника. Учётная запись ждёт подтверждения администратора.
+        /// </summary>
+        public static void RegisterEmployee(string fullName, string position, string department,
+            string login, string password)
+        {
+            fullName = (fullName ?? string.Empty).Trim();
+            login = (login ?? string.Empty).Trim();
+
+            using (SqliteConnection connection = OpenConnection())
+            {
+                if (LoginExists(connection, login))
+                {
+                    throw new BusinessRuleException("Логин уже занят. Выберите другой.");
+                }
+
+                using (SqliteCommand command = connection.CreateCommand())
+                {
+                    command.CommandText =
+                        "INSERT INTO EMPLOYEE (full_name, position, department, login, password, is_active) " +
+                        "VALUES ($fullName, $position, $department, $login, $password, 0);";
+                    command.Parameters.AddWithValue("$fullName", fullName);
+                    command.Parameters.AddWithValue("$position", (position ?? string.Empty).Trim());
+                    command.Parameters.AddWithValue("$department", (department ?? string.Empty).Trim());
+                    command.Parameters.AddWithValue("$login", login);
+                    command.Parameters.AddWithValue("$password", password ?? string.Empty);
+                    command.ExecuteNonQuery();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Регистрирует специалиста. Учётная запись ждёт подтверждения администратора.
+        /// </summary>
+        public static void RegisterSpecialist(string fullName, string specialization,
+            string login, string password)
+        {
+            fullName = (fullName ?? string.Empty).Trim();
+            login = (login ?? string.Empty).Trim();
+
+            using (SqliteConnection connection = OpenConnection())
+            {
+                if (LoginExists(connection, login))
+                {
+                    throw new BusinessRuleException("Логин уже занят. Выберите другой.");
+                }
+
+                using (SqliteCommand command = connection.CreateCommand())
+                {
+                    command.CommandText =
+                        "INSERT INTO SPECIALIST (full_name, specialization, login, password, is_active) " +
+                        "VALUES ($fullName, $specialization, $login, $password, 0);";
+                    command.Parameters.AddWithValue("$fullName", fullName);
+                    command.Parameters.AddWithValue("$specialization", (specialization ?? string.Empty).Trim());
+                    command.Parameters.AddWithValue("$login", login);
+                    command.Parameters.AddWithValue("$password", password ?? string.Empty);
+                    command.ExecuteNonQuery();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Возвращает всех пользователей для экрана администратора.
+        /// </summary>
+        public static List<UserListItem> GetUsers()
+        {
+            List<UserListItem> users = new List<UserListItem>();
+
+            using (SqliteConnection connection = OpenConnection())
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.CommandText =
+                    "SELECT id, 'ADMIN', full_name, login, NULL, NULL, NULL, 1 FROM ADMIN " +
+                    "UNION ALL " +
+                    "SELECT id, 'EMPLOYEE', full_name, login, position, department, NULL, is_active FROM EMPLOYEE " +
+                    "UNION ALL " +
+                    "SELECT id, 'SPECIALIST', full_name, login, NULL, NULL, specialization, is_active FROM SPECIALIST " +
+                    "ORDER BY 2, 3;";
+
+                using (SqliteDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        string roleCode = reader.GetString(1);
+                        UserRole role;
+                        if (roleCode == "ADMIN")
+                        {
+                            role = UserRole.Administrator;
+                        }
+                        else if (roleCode == "SPECIALIST")
+                        {
+                            role = UserRole.Specialist;
+                        }
+                        else
+                        {
+                            role = UserRole.Employee;
+                        }
+
+                        users.Add(new UserListItem
+                        {
+                            Id = reader.GetInt32(0),
+                            Role = role,
+                            FullName = reader.GetString(2),
+                            Login = reader.GetString(3),
+                            Position = reader.IsDBNull(4) ? string.Empty : reader.GetString(4),
+                            Department = reader.IsDBNull(5) ? string.Empty : reader.GetString(5),
+                            Specialization = reader.IsDBNull(6) ? string.Empty : reader.GetString(6),
+                            IsActive = reader.GetInt32(7) == 1
+                        });
+                    }
+                }
+            }
+
+            return users;
+        }
+
+        /// <summary>
+        /// Подтверждает или блокирует сотрудника/специалиста.
+        /// </summary>
+        public static void SetUserActive(UserRole role, int userId, bool active)
+        {
+            string tableName;
+            if (role == UserRole.Employee)
+            {
+                tableName = "EMPLOYEE";
+            }
+            else if (role == UserRole.Specialist)
+            {
+                tableName = "SPECIALIST";
+            }
+            else
+            {
+                throw new BusinessRuleException("Учётная запись администратора не блокируется.");
+            }
+
+            using (SqliteConnection connection = OpenConnection())
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.CommandText =
+                    "UPDATE " + tableName + " SET is_active = $active WHERE id = $id;";
+                command.Parameters.AddWithValue("$active", active ? 1 : 0);
+                command.Parameters.AddWithValue("$id", userId);
+
+                if (command.ExecuteNonQuery() == 0)
+                {
+                    throw new BusinessRuleException("Пользователь не найден. Обновите список.");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Удаляет неподтверждённую регистрацию сотрудника или специалиста.
+        /// </summary>
+        public static void RejectUser(UserRole role, int userId)
+        {
+            string tableName;
+            if (role == UserRole.Employee)
+            {
+                tableName = "EMPLOYEE";
+            }
+            else if (role == UserRole.Specialist)
+            {
+                tableName = "SPECIALIST";
+            }
+            else
+            {
+                throw new BusinessRuleException("Администратора нельзя отклонить.");
+            }
+
+            using (SqliteConnection connection = OpenConnection())
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.CommandText =
+                    "DELETE FROM " + tableName + " WHERE id = $id AND is_active = 0;";
+                command.Parameters.AddWithValue("$id", userId);
+
+                if (command.ExecuteNonQuery() == 0)
+                {
+                    throw new BusinessRuleException(
+                        "Отклонить можно только неподтверждённую регистрацию.");
+                }
             }
         }
 
@@ -499,12 +768,14 @@ namespace RepairRequestor.services
         }
 
         // Имена таблиц передаются только из констант внутри этого класса.
-        private static UserRow FindUser(SqliteConnection connection, string tableName, string login, string password)
+        private static UserRow FindUser(SqliteConnection connection, string tableName, string login,
+            string password, bool includeActive = false)
         {
             using (SqliteCommand command = connection.CreateCommand())
             {
                 command.CommandText =
-                    "SELECT id, full_name FROM " + tableName +
+                    "SELECT id, full_name" + (includeActive ? ", is_active" : string.Empty) +
+                    " FROM " + tableName +
                     " WHERE login = $login AND password = $password LIMIT 1;";
                 command.Parameters.AddWithValue("$login", login);
                 command.Parameters.AddWithValue("$password", password);
@@ -520,7 +791,7 @@ namespace RepairRequestor.services
                     {
                         Id = reader.GetInt32(0),
                         FullName = reader.GetString(1),
-                        IsActive = true
+                        IsActive = includeActive ? reader.GetInt32(2) == 1 : true
                     };
                 }
             }
@@ -558,6 +829,45 @@ namespace RepairRequestor.services
             public int Id;
             public string FullName;
             public bool IsActive;
+        }
+
+        /// <summary>
+        /// Доводит схему существующей базы до актуальной версии.
+        /// Нужно для баз, созданных до появления колонки is_active у сотрудников.
+        /// </summary>
+        private static void EnsureSchema(SqliteConnection connection)
+        {
+            if (!ColumnExists(connection, "EMPLOYEE", "is_active"))
+            {
+                using (SqliteCommand command = connection.CreateCommand())
+                {
+                    command.CommandText =
+                        "ALTER TABLE EMPLOYEE ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1 " +
+                        "CHECK (is_active IN (0, 1));";
+                    command.ExecuteNonQuery();
+                }
+            }
+        }
+
+        private static bool ColumnExists(SqliteConnection connection, string tableName, string columnName)
+        {
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.CommandText = "PRAGMA table_info(" + tableName + ");";
+
+                using (SqliteDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
         }
 
         private static readonly string[] RequiredTables =
@@ -649,6 +959,9 @@ namespace RepairRequestor.services
 
             DeleteSidecarFiles(target);
             File.Copy(source, target, true);
+
+            // Схема восстановленной базы может отличаться — проверим её заново.
+            schemaChecked = false;
 
             return backupPath;
         }

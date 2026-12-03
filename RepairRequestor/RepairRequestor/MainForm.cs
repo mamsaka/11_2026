@@ -27,6 +27,7 @@ namespace RepairRequestor
                 ReserveCopyButton.Visible = true;
                 RestoreButton.Visible = true;
                 ReportButton.Visible = true;
+                UsersButton.Visible = true;
             }
 
             // Специалист меняет статус только кнопками действий.
@@ -377,6 +378,14 @@ namespace RepairRequestor
         private void ReportButton_Click(object sender, EventArgs e)
         {
             using (ReportForm form = new ReportForm())
+            {
+                form.ShowDialog(this);
+            }
+        }
+
+        private void UsersButton_Click(object sender, EventArgs e)
+        {
+            using (UsersForm form = new UsersForm())
             {
                 form.ShowDialog(this);
             }

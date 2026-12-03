@@ -47,6 +47,7 @@
             this.RestoreButton = new System.Windows.Forms.Button();
             this.AddButton = new System.Windows.Forms.Button();
             this.ReportButton = new System.Windows.Forms.Button();
+            this.UsersButton = new System.Windows.Forms.Button();
             this.TakeInWorkButton = new System.Windows.Forms.Button();
             this.CompleteButton = new System.Windows.Forms.Button();
             this.HeaderPanel.SuspendLayout();
@@ -251,6 +252,18 @@
             this.ReportButton.Visible = false;
             this.ReportButton.Click += new System.EventHandler(this.ReportButton_Click);
             // 
+            // UsersButton
+            // 
+            this.UsersButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.UsersButton.Location = new System.Drawing.Point(220, 406);
+            this.UsersButton.Name = "UsersButton";
+            this.UsersButton.Size = new System.Drawing.Size(150, 32);
+            this.UsersButton.TabIndex = 9;
+            this.UsersButton.Text = "Пользователи";
+            this.UsersButton.UseVisualStyleBackColor = true;
+            this.UsersButton.Visible = false;
+            this.UsersButton.Click += new System.EventHandler(this.UsersButton_Click);
+            // 
             // TakeInWorkButton
             // 
             this.TakeInWorkButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
@@ -285,6 +298,7 @@
             this.Controls.Add(this.RestoreButton);
             this.Controls.Add(this.ReserveCopyButton);
             this.Controls.Add(this.ReportButton);
+            this.Controls.Add(this.UsersButton);
             this.Controls.Add(this.TakeInWorkButton);
             this.Controls.Add(this.CompleteButton);
             this.Controls.Add(this.AddButton);
@@ -320,6 +334,7 @@
         private System.Windows.Forms.Button RestoreButton;
         private System.Windows.Forms.Button AddButton;
         private System.Windows.Forms.Button ReportButton;
+        private System.Windows.Forms.Button UsersButton;
         private System.Windows.Forms.Button TakeInWorkButton;
         private System.Windows.Forms.Button CompleteButton;
         private System.Windows.Forms.ContextMenuStrip requestsContextMenu;

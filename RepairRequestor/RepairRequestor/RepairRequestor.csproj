@@ -74,6 +74,9 @@
     <Reference Include="WindowsBase" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="AdminSetupForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Form1.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -97,7 +100,13 @@
     <Compile Include="RequestAddOrEditForm.Designer.cs">
       <DependentUpon>RequestAddOrEditForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="RegisterForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="ReportForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UsersForm.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="services\AuthService.cs" />
@@ -106,6 +115,7 @@
     <Compile Include="services\RequestListItem.cs" />
     <Compile Include="services\RequestStatus.cs" />
     <Compile Include="services\StatusReportItem.cs" />
+    <Compile Include="services\UserListItem.cs" />
     <Compile Include="services\UserSession.cs" />
     <EmbeddedResource Include="Form1.resx">
       <DependentUpon>Form1.cs</DependentUpon>
