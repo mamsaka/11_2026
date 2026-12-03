@@ -22,6 +22,18 @@ namespace RepairRequestor.services
     }
 
     /// <summary>
+    /// Нарушение бизнес-правила: действие недопустимо для текущей роли,
+    /// владельца или статуса заявки.
+    /// </summary>
+    internal sealed class BusinessRuleException : Exception
+    {
+        public BusinessRuleException(string message)
+            : base(message)
+        {
+        }
+    }
+
+    /// <summary>
     /// Единая точка доступа к SQLite-базе db/repair.db.
     /// </summary>
     internal static class DatabaseHandler
@@ -178,7 +190,8 @@ namespace RepairRequestor.services
                 string whereClause = userId >= 0 ? " WHERE r.employee_id = $userId " : " ";
 
                 command.CommandText =
-                    "SELECT r.id, e.full_name, et.name, r.problem_description, r.created_at, s.full_name, st.name " +
+                    "SELECT r.id, e.full_name, et.name, r.problem_description, r.created_at, " +
+                    "s.full_name, st.name, st.id, r.specialist_id " +
                     "FROM REQUEST r " +
                     "JOIN EMPLOYEE e ON e.id = r.employee_id " +
                     "JOIN EQUIPMENT_TYPE et ON et.id = r.equipment_type_id " +
@@ -204,7 +217,9 @@ namespace RepairRequestor.services
                             ProblemDescription = reader.GetString(3),
                             CreatedAt = reader.GetString(4),
                             SpecialistName = reader.IsDBNull(5) ? string.Empty : reader.GetString(5),
-                            StatusName = reader.GetString(6)
+                            StatusName = reader.GetString(6),
+                            StatusId = reader.GetInt32(7),
+                            SpecialistId = reader.IsDBNull(8) ? (int?)null : reader.GetInt32(8)
                         });
                     }
                 }
@@ -243,32 +258,7 @@ namespace RepairRequestor.services
         }
 
         /// <summary>
-        /// Возвращает список названий статусов из справочника STATUS
-        /// для выпадающего списка в таблице заявок.
-        /// </summary>
-        public static List<string> GetStatuses()
-        {
-            List<string> items = new List<string>();
-
-            using (SqliteConnection connection = OpenConnection())
-            using (SqliteCommand command = connection.CreateCommand())
-            {
-                command.CommandText = "SELECT name FROM STATUS ORDER BY id;";
-
-                using (SqliteDataReader reader = command.ExecuteReader())
-                {
-                    while (reader.Read())
-                    {
-                        items.Add(reader.GetString(0));
-                    }
-                }
-            }
-
-            return items;
-        }
-
-        /// <summary>
-        /// Создаёт новую заявку. Статус новой заявки — «Новая».
+        /// Создаёт новую заявку. Статус новой заявки — «Новая», исполнитель не назначен.
         /// </summary>
         public static void CreateRequest(int employeeId, int equipmentTypeId, string problemDescription)
         {
@@ -278,59 +268,179 @@ namespace RepairRequestor.services
                 command.CommandText =
                     "INSERT INTO REQUEST (employee_id, equipment_type_id, status_id, problem_description) " +
                     "VALUES ($employeeId, $equipmentTypeId, " +
-                    "(SELECT id FROM STATUS WHERE name = 'Новая'), $problem);";
+                    "(SELECT id FROM STATUS WHERE name = $newStatus), $problem);";
                 command.Parameters.AddWithValue("$employeeId", employeeId);
                 command.Parameters.AddWithValue("$equipmentTypeId", equipmentTypeId);
-                command.Parameters.AddWithValue("$problem", problemDescription ?? string.Empty);
+                command.Parameters.AddWithValue("$newStatus", RequestStatus.New);
+                command.Parameters.AddWithValue("$problem", (problemDescription ?? string.Empty).Trim());
                 command.ExecuteNonQuery();
             }
         }
 
         /// <summary>
-        /// Обновляет тип оборудования и описание проблемы у существующей заявки.
-        /// Статус и исполнитель остаются без изменений.
+        /// Обновляет тип оборудования и описание проблемы у заявки сотрудника.
+        /// Редактировать можно только свою заявку в статусах «Новая» или «В работе».
         /// </summary>
-        public static void UpdateRequest(int requestId, int equipmentTypeId, string problemDescription)
+        public static void UpdateRequest(int requestId, int employeeId, int equipmentTypeId, string problemDescription)
         {
             using (SqliteConnection connection = OpenConnection())
-            using (SqliteCommand command = connection.CreateCommand())
             {
-                command.CommandText =
-                    "UPDATE REQUEST SET equipment_type_id = $equipmentTypeId, " +
-                    "problem_description = $problem, updated_at = CURRENT_TIMESTAMP " +
-                    "WHERE id = $requestId;";
-                command.Parameters.AddWithValue("$requestId", requestId);
-                command.Parameters.AddWithValue("$equipmentTypeId", equipmentTypeId);
-                command.Parameters.AddWithValue("$problem", problemDescription ?? string.Empty);
-                command.ExecuteNonQuery();
-            }
-        }
-
-        /// <summary>
-        /// Меняет статус заявки (по названию из справочника STATUS).
-        /// При взятии в работу заявке назначается специалист, если он ещё не назначен.
-        /// При завершении заполняется дата выполнения.
-        /// </summary>
-        public static void UpdateRequestStatus(int requestId, int specialistId, string statusName)
-        {
-            using (SqliteConnection connection = OpenConnection())
-            using (SqliteCommand command = connection.CreateCommand())
-            {
-                command.CommandText =
-                    "UPDATE REQUEST SET " +
-                    "status_id = (SELECT id FROM STATUS WHERE name = $status), " +
-                    "specialist_id = COALESCE(specialist_id, $specialistId), " +
-                    "updated_at = CURRENT_TIMESTAMP, " +
-                    "completed_at = CASE WHEN $status = 'Выполнена' THEN CURRENT_TIMESTAMP ELSE completed_at END " +
-                    "WHERE id = $requestId;";
-                command.Parameters.AddWithValue("$requestId", requestId);
-                command.Parameters.AddWithValue("$specialistId", specialistId);
-                command.Parameters.AddWithValue("$status", statusName ?? string.Empty);
-
-                if (command.ExecuteNonQuery() == 0)
+                using (SqliteCommand check = connection.CreateCommand())
                 {
-                    throw new InvalidOperationException("Заявка не найдена.");
+                    check.CommandText =
+                        "SELECT COUNT(*) FROM REQUEST " +
+                        "WHERE id = $requestId AND employee_id = $employeeId " +
+                        "AND status_id IN (SELECT id FROM STATUS WHERE name IN ($newStatus, $inProgressStatus));";
+                    check.Parameters.AddWithValue("$requestId", requestId);
+                    check.Parameters.AddWithValue("$employeeId", employeeId);
+                    check.Parameters.AddWithValue("$newStatus", RequestStatus.New);
+                    check.Parameters.AddWithValue("$inProgressStatus", RequestStatus.InProgress);
+
+                    if (Convert.ToInt32(check.ExecuteScalar()) == 0)
+                    {
+                        throw new BusinessRuleException(
+                            "Заявку нельзя изменить: она уже выполнена или принадлежит другому сотруднику.");
+                    }
                 }
+
+                using (SqliteCommand command = connection.CreateCommand())
+                {
+                    command.CommandText =
+                        "UPDATE REQUEST SET equipment_type_id = $equipmentTypeId, " +
+                        "problem_description = $problem, updated_at = CURRENT_TIMESTAMP " +
+                        "WHERE id = $requestId;";
+                    command.Parameters.AddWithValue("$requestId", requestId);
+                    command.Parameters.AddWithValue("$equipmentTypeId", equipmentTypeId);
+                    command.Parameters.AddWithValue("$problem", (problemDescription ?? string.Empty).Trim());
+                    command.ExecuteNonQuery();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Специалист берёт заявку в работу. Разрешено для «Новая» и «В работе»:
+        /// заявка закрепляется за текущим специалистом, даже если была назначена другому.
+        /// </summary>
+        public static void TakeRequestInWork(int requestId, int specialistId)
+        {
+            using (SqliteConnection connection = OpenConnection())
+            using (SqliteTransaction transaction = connection.BeginTransaction())
+            {
+                try
+                {
+                    string statusName = GetRequestStatus(connection, transaction, requestId);
+
+                    if (statusName == RequestStatus.Completed)
+                    {
+                        throw new BusinessRuleException("Выполненную заявку нельзя взять в работу.");
+                    }
+
+                    if (statusName != RequestStatus.New && statusName != RequestStatus.InProgress)
+                    {
+                        throw new BusinessRuleException("Эту заявку нельзя взять в работу.");
+                    }
+
+                    using (SqliteCommand command = connection.CreateCommand())
+                    {
+                        command.Transaction = transaction;
+                        command.CommandText =
+                            "UPDATE REQUEST SET " +
+                            "status_id = (SELECT id FROM STATUS WHERE name = $inProgressStatus), " +
+                            "specialist_id = $specialistId, " +
+                            "completed_at = NULL, " +
+                            "updated_at = CURRENT_TIMESTAMP " +
+                            "WHERE id = $requestId " +
+                            "AND status_id IN (SELECT id FROM STATUS WHERE name IN ($newStatus, $inProgressStatus));";
+                        command.Parameters.AddWithValue("$requestId", requestId);
+                        command.Parameters.AddWithValue("$specialistId", specialistId);
+                        command.Parameters.AddWithValue("$newStatus", RequestStatus.New);
+                        command.Parameters.AddWithValue("$inProgressStatus", RequestStatus.InProgress);
+
+                        if (command.ExecuteNonQuery() == 0)
+                        {
+                            throw new BusinessRuleException(
+                                "Статус заявки уже изменился. Обновите список и повторите действие.");
+                        }
+                    }
+
+                    transaction.Commit();
+                }
+                catch
+                {
+                    transaction.Rollback();
+                    throw;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Специалист завершает заявку, которая находится в работе и назначена на него.
+        /// </summary>
+        public static void CompleteRequest(int requestId, int specialistId)
+        {
+            using (SqliteConnection connection = OpenConnection())
+            using (SqliteTransaction transaction = connection.BeginTransaction())
+            {
+                try
+                {
+                    string statusName = GetRequestStatus(connection, transaction, requestId);
+
+                    if (statusName != RequestStatus.InProgress)
+                    {
+                        throw new BusinessRuleException("Завершить можно только заявку в статусе «В работе».");
+                    }
+
+                    using (SqliteCommand command = connection.CreateCommand())
+                    {
+                        command.Transaction = transaction;
+                        command.CommandText =
+                            "UPDATE REQUEST SET " +
+                            "status_id = (SELECT id FROM STATUS WHERE name = $completedStatus), " +
+                            "completed_at = CURRENT_TIMESTAMP, " +
+                            "updated_at = CURRENT_TIMESTAMP " +
+                            "WHERE id = $requestId AND specialist_id = $specialistId " +
+                            "AND status_id = (SELECT id FROM STATUS WHERE name = $inProgressStatus);";
+                        command.Parameters.AddWithValue("$requestId", requestId);
+                        command.Parameters.AddWithValue("$specialistId", specialistId);
+                        command.Parameters.AddWithValue("$completedStatus", RequestStatus.Completed);
+                        command.Parameters.AddWithValue("$inProgressStatus", RequestStatus.InProgress);
+
+                        if (command.ExecuteNonQuery() == 0)
+                        {
+                            throw new BusinessRuleException(
+                                "Заявка не назначена на вас. Сначала возьмите её в работу.");
+                        }
+                    }
+
+                    transaction.Commit();
+                }
+                catch
+                {
+                    transaction.Rollback();
+                    throw;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Читает название текущего статуса заявки. Вызывается внутри транзакции.
+        /// </summary>
+        private static string GetRequestStatus(SqliteConnection connection, SqliteTransaction transaction, int requestId)
+        {
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText =
+                    "SELECT st.name FROM REQUEST r JOIN STATUS st ON st.id = r.status_id WHERE r.id = $requestId;";
+                command.Parameters.AddWithValue("$requestId", requestId);
+
+                object result = command.ExecuteScalar();
+                if (result == null)
+                {
+                    throw new BusinessRuleException("Заявка не найдена. Обновите список.");
+                }
+
+                return Convert.ToString(result);
             }
         }
 
@@ -369,16 +479,22 @@ namespace RepairRequestor.services
         }
 
         /// <summary>
-        /// Удаляет заявку по её идентификатору.
+        /// Удаляет заявку сотрудника. Сотрудник может удалить любую свою заявку.
         /// </summary>
-        public static void DeleteRequest(int requestId)
+        public static void DeleteRequest(int requestId, int employeeId)
         {
             using (SqliteConnection connection = OpenConnection())
             using (SqliteCommand command = connection.CreateCommand())
             {
-                command.CommandText = "DELETE FROM REQUEST WHERE id = $requestId;";
+                command.CommandText = "DELETE FROM REQUEST WHERE id = $requestId AND employee_id = $employeeId;";
                 command.Parameters.AddWithValue("$requestId", requestId);
-                command.ExecuteNonQuery();
+                command.Parameters.AddWithValue("$employeeId", employeeId);
+
+                if (command.ExecuteNonQuery() == 0)
+                {
+                    throw new BusinessRuleException(
+                        "Заявка не найдена или принадлежит другому сотруднику.");
+                }
             }
         }
 

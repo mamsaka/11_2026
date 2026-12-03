@@ -17,6 +17,10 @@ namespace RepairRequestor.services
 
         public string SpecialistName { get; set; }
 
+        public int? SpecialistId { get; set; }
+
         public string StatusName { get; set; }
+
+        public int StatusId { get; set; }
     }
 }
